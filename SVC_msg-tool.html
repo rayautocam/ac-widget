@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AutoCam 售服通報訊息產生器</title>
+    <style>
+        :root {
+            --primary-blue: #0056b3;
+            --hover-blue: #004494;
+            --danger-red: #dc3545;
+            --success-green: #28a745;
+            --erp-purple: #6f42c1;
+            --text-black: #212529;
+            --bg-white: #ffffff;
+            --light-gray: #f8f9fa;
+            --border-color: #dee2e6;
+        }
+
+        * { box-sizing: border-box; font-family: "Microsoft JhengHei", sans-serif; }
+
+        body {
+            background-color: var(--light-gray);
+            color: var(--text-black);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 900px;
+            background: var(--bg-white);
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+
+        h2 {
+            color: var(--primary-blue);
+            border-bottom: 2px solid var(--primary-blue);
+            padding-bottom: 10px;
+            margin-top: 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        h2 span { font-size: 0.8rem; font-weight: normal; color: #666; }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        .form-group { display: flex; flex-direction: column; }
+        .full-width { grid-column: span 2; }
+
+        label { font-weight: bold; margin-bottom: 5px; font-size: 0.9rem; }
+
+        input, select, textarea {
+            padding: 10px;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            font-size: 1rem;
+            outline: none;
+        }
+
+        input:focus, select:focus, textarea:focus {
+            border-color: var(--primary-blue);
+            box-shadow: 0 0 0 2px rgba(0,86,179,0.1);
+        }
+
+        .button-group {
+            margin-top: 25px;
+            display: flex;
+            gap: 10px;
+        }
+
+        button {
+            cursor: pointer;
+            border: none;
+            border-radius: 4px;
+            padding: 12px 20px;
+            font-size: 1rem;
+            font-weight: bold;
+            transition: 0.2s;
+        }
+
+        .btn-primary { background-color: var(--primary-blue); color: white; flex: 2; }
+        .btn-secondary { background-color: #6c757d; color: white; flex: 1; }
+        .btn-copy { color: white; width: 100%; margin-top: 10px; }
+        .btn-copy-main { background-color: var(--success-green); }
+        .btn-copy-erp { background-color: var(--erp-purple); }
+        .btn-danger { background-color: var(--danger-red); color: white; padding: 5px 10px; font-size: 0.8rem; }
+
+        .result-wrapper { display: none; margin-top: 30px; }
+        
+        .result-container {
+            padding: 20px;
+            background-color: #f1f3f5;
+            border-left: 5px solid var(--primary-blue);
+            border-radius: 4px;
+            margin-bottom: 20px;
+        }
+
+        .erp-container {
+            border-left: 5px solid var(--erp-purple);
+            background-color: #f8f0ff;
+        }
+
+        .output-box {
+            white-space: pre-wrap;
+            background: white;
+            padding: 15px;
+            border: 1px solid var(--border-color);
+            min-height: 40px;
+            line-height: 1.6;
+            word-break: break-all;
+        }
+
+        .history-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 40px;
+            border-top: 1px dashed var(--border-color);
+            padding-top: 20px;
+        }
+
+        .search-bar { padding: 6px 12px; border: 1px solid var(--border-color); border-radius: 20px; width: 220px; }
+
+        .history-list { list-style: none; padding: 0; max-height: 350px; overflow-y: auto; margin-top: 10px; }
+
+        .history-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px;
+            border-bottom: 1px solid var(--light-gray);
+            cursor: pointer;
+        }
+
+        .history-item:hover { background-color: #f8f9fa; }
+
+        footer {
+            margin-top: 50px;
+            text-align: center;
+            color: #999;
+            font-size: 0.85rem;
+            border-top: 1px solid #eee;
+            padding-top: 15px;
+        }
+
+        @media (max-width: 600px) { .form-grid { grid-template-columns: 1fr; } .full-width { grid-column: span 1; } }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>AutoCam 售服通報訊息產生器 <span>v3.3</span></h2>
+    
+    <form id="serviceForm">
+        <div class="form-grid">
+            <div class="form-group full-width">
+                <label style="color: var(--erp-purple);">ERP 案件編號</label>
+                <input type="text" id="erpNumber" placeholder="請輸入公司 ERP 系統編號">
+            </div>
+
+            <div class="form-group">
+                <label>客戶名稱</label>
+                <input type="text" id="customer" placeholder="例如：台積電">
+            </div>
+            <div class="form-group">
+                <label>客戶類別</label>
+                <select id="customerType">
+                    <option value="">-- 請選擇 --</option>
+                    <option value="使用者">使用者</option>
+                    <option value="機床廠">機床廠</option>
+                    <option value="代理商">代理商</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label>聯絡人 1</label>
+                <input type="text" id="contact1" placeholder="例如：王小明 經理">
+            </div>
+            <div class="form-group">
+                <label>電話 1</label>
+                <input type="text" id="phone1" placeholder="例如：0912-345678">
+            </div>
+
+            <div class="form-group">
+                <label>聯絡人 2</label>
+                <input type="text" id="contact2" placeholder="例如：李小華 課長">
+            </div>
+            <div class="form-group">
+                <label>聯絡人電話 2</label>
+                <input type="text" id="phone2" placeholder="例如：04-12345678">
+            </div>
+
+            <div class="form-group full-width">
+                <label>服務地址</label>
+                <input type="text" id="address" placeholder="輸入完整地址">
+            </div>
+
+            <div class="form-group">
+                <label>機型</label>
+                <input type="text" id="model" placeholder="例如：AT250R">
+            </div>
+            <div class="form-group">
+                <label>機號</label>
+                <input type="text" id="serial" placeholder="例如：123456">
+            </div>
+
+            <div class="form-group">
+                <label>服務類型</label>
+                <select id="serviceType">
+                    <option value="">-- 請選擇 --</option>
+                    <option value="請派員檢修">請派員檢修</option>
+                    <option value="將安排回廠">將安排回廠</option>
+                    <option value="不須派員僅通報記錄">不須派員僅通報記錄</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>保固情況</label>
+                <select id="warranty">
+                    <option value="">-- 請選擇 --</option>
+                    <option value="待判定">待判定</option>
+                    <option value="保固內">保固內</option>
+                    <option value="保固外">保固外</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label>發票對象</label>
+                <input type="text" id="invoiceTarget" value="同客戶名稱">
+            </div>
+            <div class="form-group">
+                <label>對象類別</label>
+                <select id="invoiceType">
+                    <option value="">-- 請選擇 --</option>
+                    <option value="機床廠">機床廠</option>
+                    <option value="代理商">代理商</option>
+                    <option value="使用者">使用者</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label>案件情況</label>
+                <select id="caseStatus">
+                    <option value="">-- 請選擇 --</option>
+                    <option value="普通件">普通件</option>
+                    <option value="急件">急件</option>
+                    <option value="國際售服">國際售服</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>需求日期</label>
+                <input type="date" id="requestDate">
+            </div>
+
+            <div class="form-group full-width">
+                <label>問題描述</label>
+                <textarea id="description" placeholder="例：機台 AT250R 漏油"></textarea>
+            </div>
+            <div class="form-group full-width">
+                <label>其他備註</label>
+                <textarea id="remarks"></textarea>
+            </div>
+        </div>
+
+        <div class="button-group">
+            <button type="button" class="btn-primary" onclick="generateMessage()">產生通報訊息並記錄</button>
+            <button type="button" class="btn-secondary" onclick="resetForm()">清空表單</button>
+        </div>
+    </form>
+
+    <div id="resultWrapper" class="result-wrapper">
+        <div class="result-container">
+            <h3 style="margin-top:0; color:var(--primary-blue)">1. 通報訊息產出</h3>
+            <div id="output-text" class="output-box"></div>
+            <button class="btn-copy btn-copy-main" onclick="copyToClipboard('output-text')">一鍵複製通報信息</button>
+        </div>
+
+        <div class="result-container erp-container">
+            <h3 style="margin-top:0; color:var(--erp-purple)">2. ERP 備註輸出 (單行紀錄用)</h3>
+            <div id="output-erp" class="output-box"></div>
+            <button class="btn-copy btn-copy-erp" onclick="copyToClipboard('output-erp')">一鍵複製 ERP 備註</button>
+        </div>
+    </div>
+
+    <div class="history-header">
+        <h3 style="margin:0; color:var(--primary-blue)">歷史記錄</h3>
+        <input type="text" id="historySearch" class="search-bar" placeholder="搜尋關鍵字..." oninput="renderHistory()">
+    </div>
+    <ul id="historyList" class="history-list"></ul>
+
+    <footer>
+        Ray Ko 最後更新於 2025-12-19
+    </footer>
+</div>
+
+<script>
+    const fieldConfig = [
+        { id: 'erpNumber', label: 'ERP案件編號' },
+        { id: 'customer', label: '客戶名稱' }, 
+        { id: 'customerType', label: '客戶類別' },
+        { id: 'contact1', label: '聯絡人 1' }, 
+        { id: 'phone1', label: '電話 1' },
+        { id: 'contact2', label: '聯絡人 2' }, 
+        { id: 'phone2', label: '聯絡人電話 2' },
+        { id: 'address', label: '服務地址' }, 
+        { id: 'model', label: '機型' },
+        { id: 'serial', label: '機號' }, 
+        { id: 'serviceType', label: '服務類型' },
+        { id: 'warranty', label: '保固情況' }, 
+        { id: 'invoiceTarget', label: '發票對象' },
+        { id: 'invoiceType', label: '對象類別' }, 
+        { id: 'caseStatus', label: '案件情況' },
+        { id: 'requestDate', label: '需求日期' }, 
+        { id: 'description', label: '問題描述' },
+        { id: 'remarks', label: '其他備註' }
+    ];
+
+    window.onload = () => { setDefaultDate(); renderHistory(); };
+
+    function setDefaultDate() {
+        const tomorrow = new Date();
+        tomorrow.setDate(tomorrow.getDate() + 1);
+        document.getElementById('requestDate').value = tomorrow.toISOString().split('T')[0];
+    }
+
+    function resetForm() {
+        if(confirm("確定要清空表單嗎？")) {
+            document.getElementById('serviceForm').reset();
+            setDefaultDate();
+            document.getElementById('resultWrapper').style.display = 'none';
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+    }
+
+    function generateMessage() {
+        let data = {};
+        let detailLines = [];
+        let index = 1;
+
+        fieldConfig.forEach(field => {
+            const el = document.getElementById(field.id);
+            const val = el.value.trim();
+            data[field.id] = val;
+            
+            if (val !== "") {
+                let displayVal = val;
+                if (field.id === 'requestDate') {
+                    const d = new Date(val);
+                    const dayNames = ['日', '一', '二', '三', '四', '五', '六'];
+                    displayVal = `${val} (星期${dayNames[d.getDay()]})`;
+                }
+                detailLines.push(`${index}. ${field.label}: ${displayVal}`);
+                index++;
+            }
+        });
+
+        document.getElementById('output-text').innerText = detailLines.join('\n');
+        const erpString = `${data.model || '未填機型'} / ${data.serial || '未填機號'} / 實際維修日期: / 故障原因: / 售服單號: / ${data.customer || '未填客戶'}`;
+        document.getElementById('output-erp').innerText = erpString;
+
+        document.getElementById('resultWrapper').style.display = 'block';
+        document.getElementById('resultWrapper').scrollIntoView({ behavior: 'smooth' });
+        saveToHistory(data);
+    }
+
+    function copyToClipboard(id) {
+        const text = document.getElementById(id).innerText;
+        navigator.clipboard.writeText(text).then(() => alert('複製成功！'));
+    }
+
+    function saveToHistory(data) {
+        let history = JSON.parse(localStorage.getItem('autocam_v33_history') || '[]');
+        history.unshift({ id: Date.now(), ...data });
+        localStorage.setItem('autocam_v33_history', JSON.stringify(history.slice(0, 100)));
+        renderHistory();
+    }
+
+    function renderHistory() {
+        const list = document.getElementById('historyList');
+        const search = document.getElementById('historySearch').value.toLowerCase();
+        const history = JSON.parse(localStorage.getItem('autocam_v33_history') || '[]');
+        
+        list.innerHTML = '';
+        const filtered = history.filter(item => 
+            (item.customer && item.customer.toLowerCase().includes(search)) || 
+            (item.model && item.model.toLowerCase().includes(search)) ||
+            (item.erpNumber && item.erpNumber.toLowerCase().includes(search))
+        );
+
+        if (filtered.length === 0) {
+            list.innerHTML = '<p style="color:gray; padding:10px;">查無相符記錄</p>';
+            return;
+        }
+
+        filtered.forEach(item => {
+            const li = document.createElement('li');
+            li.className = 'history-item';
+            li.innerHTML = `
+                <div style="flex:1" onclick="loadHistoryItem(${item.id})">
+                    <strong>${item.customer || '未知客戶'}</strong> - ${item.model || '無機型'} 
+                    <span style="color:var(--erp-purple); font-size:0.8rem; margin-left:10px;">#${item.erpNumber || '無編號'}</span><br>
+                    <small style="color:#666">${item.requestDate || '無日期'} | ${item.caseStatus || '未選'}</small>
+                </div>
+                <button class="btn-danger" onclick="deleteHistoryItem(event, ${item.id})">刪除</button>
+            `;
+            list.appendChild(li);
+        });
+    }
+
+    function loadHistoryItem(id) {
+        const history = JSON.parse(localStorage.getItem('autocam_v33_history') || '[]');
+        const item = history.find(i => i.id === id);
+        if (item) {
+            fieldConfig.forEach(f => {
+                const el = document.getElementById(f.id);
+                if(el) el.value = item[f.id] || '';
+            });
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            document.getElementById('resultWrapper').style.display = 'none';
+        }
+    }
+
+    function deleteHistoryItem(e, id) {
+        e.stopPropagation();
+        if(confirm("確定刪除此筆記錄？")) {
+            let history = JSON.parse(localStorage.getItem('autocam_v33_history') || '[]');
+            localStorage.setItem('autocam_v33_history', JSON.stringify(history.filter(i => i.id !== id)));
+            renderHistory();
+        }
+    }
+</script>
+</body>
+</html>
